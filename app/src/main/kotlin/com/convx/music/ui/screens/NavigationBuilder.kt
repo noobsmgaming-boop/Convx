@@ -121,7 +121,7 @@ fun NavGraphBuilder.navigationBuilder(
     accountName: String = "",
     onAccountClick: () -> Unit = { navController.navigate(Screens.Settings.route) },
 ) {
-    sharedComposable(Screens.Home.route) {
+    sharedComposable("youtube_video_home") {\n        YouTubeVideoHomeScreen()\n    }\n\n    sharedComposable(Screens.Home.route) {
         HomeRoute(navController = navController, snackbarHostState = snackbarHostState)
     }
 
