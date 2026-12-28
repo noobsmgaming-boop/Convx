@@ -42,7 +42,7 @@ sealed class Screens(
 
     object YouTube : Screens(
         titleId = R.string.youtube,
-        route = "youtube_browse/FEmusic_home",
+        route = "youtube_video_home",
         icon = R.drawable.play,
     )
 
