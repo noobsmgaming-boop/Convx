@@ -42,7 +42,9 @@ fun rememberAppNavItems(): AppNavItems {
         } else {
             screens
         }
-        visible.filter { it == Screens.Search || it.route !in hiddenRoutes }
+        // YouTube is a primary online destination, not an optional hidden sub-page.
+        // Keep its tab visible even if an older saved hidden-route preference contains it.
+        visible.filter { it == Screens.Search || it == Screens.YouTube || it.route !in hiddenRoutes }
     }
     // Explore is only shown in the floating navigation bar, and is online-only.
     val floatingNavigationItems = remember(navigationItems, localOnlyMode, hiddenRoutes) {
