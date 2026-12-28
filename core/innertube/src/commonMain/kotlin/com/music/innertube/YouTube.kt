@@ -141,6 +141,9 @@ open class YouTubeRepository(
     override suspend fun playlistContinuation(continuation: String): Result<PlaylistContinuationPage> =
         PlaylistMapper.playlistContinuation(innerTube, continuation)
 
+    /** Raw standard YouTube video-home response; kept separate from the Music browse API. */
+    suspend fun browseYouTubeVideosRaw(): String = innerTube.browseYouTubeVideos().bodyAsText()
+
     override suspend fun home(continuation: String?, params: String?, browseId: String): Result<HomePage> =
         HomeMapper.home(innerTube, continuation, params, browseId)
 
