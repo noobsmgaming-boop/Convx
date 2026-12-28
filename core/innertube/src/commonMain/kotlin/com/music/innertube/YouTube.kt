@@ -144,6 +144,10 @@ open class YouTubeRepository(
     /** Raw standard YouTube video-home response; kept separate from the Music browse API. */
     suspend fun browseYouTubeVideosRaw(): String = innerTube.browseYouTubeVideos().bodyAsText()
 
+    /** Search standard YouTube videos when the home feed is unavailable. */
+    suspend fun searchYouTubeVideosRaw(query: String = "popular videos"): String =
+        innerTube.search(YouTubeClient.WEB, query = query).bodyAsText()
+
     override suspend fun home(continuation: String?, params: String?, browseId: String): Result<HomePage> =
         HomeMapper.home(innerTube, continuation, params, browseId)
 
