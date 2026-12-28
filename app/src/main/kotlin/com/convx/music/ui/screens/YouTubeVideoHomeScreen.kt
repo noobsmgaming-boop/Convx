@@ -50,6 +50,43 @@ fun YouTubeVideoHomeScreen() {
         }?.takeIf { it.isNotBlank() }
     }
 
+    fun findTextField(node: JsonElement?, vararg names: String): String? {
+        when (node) {
+            is JsonObject -> {
+                for (name in names) {
+                    node[name]?.let { value ->
+                        text(value)?.takeIf { it.isNotBlank() }?.let { return it }
+                    }
+                }
+                node.values.forEach { child ->
+                    findTextField(child, *names)?.let { return it }
+                }
+            }
+            is JsonArray -> node.forEach { child ->
+                findTextField(child, *names)?.let { return it }
+            }
+            else -> Unit
+        }
+        return null
+    }
+
+    fun findVideoId(node: JsonElement?): String? {
+        when (node) {
+            is JsonObject -> {
+                for (key in listOf("videoId", "contentId")) {
+                    val value = node[key]?.jsonPrimitive?.contentOrNull
+                    if (!value.isNullOrBlank() && value.matches(Regex("[A-Za-z0-9_-]{11}"))) return value
+                }
+                node["watchEndpoint"]?.jsonObject?.get("videoId")?.jsonPrimitive?.contentOrNull
+                    ?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }?.let { return it }
+                node.values.forEach { child -> findVideoId(child)?.let { return it } }
+            }
+            is JsonArray -> node.forEach { child -> findVideoId(child)?.let { return it } }
+            else -> Unit
+        }
+        return null
+    }
+
     fun bestImage(node: JsonElement?): String? {
         if (node == null) return null
         val urls = mutableListOf<Pair<Int, String>>()
@@ -89,9 +126,10 @@ fun YouTubeVideoHomeScreen() {
                 } else if (lockup != null) {
                     // YouTube's 2026 WEB feed increasingly uses lockupViewModel instead
                     // of videoRenderer. Read its contentId/title/image structure as well.
-                    val id = lockup["contentId"]?.jsonPrimitive?.contentOrNull
+                    val id = findVideoId(lockup)
                     val metadata = lockup["metadata"]?.jsonObject?.get("lockupMetadataViewModel")
-                    val title = text(metadata?.jsonObject?.get("title")).orEmpty()
+                    val title = text(metadata?.jsonObject?.get("title"))
+                        ?: findTextField(lockup, "title", "headline", "videoTitle").orEmpty()
                     val rows = metadata?.jsonObject?.get("metadata")?.jsonObject
                         ?.get("contentMetadataViewModel")?.jsonObject?.get("metadataRows") as? JsonArray
                     val parts = rows.orEmpty().flatMap { row ->
@@ -101,8 +139,22 @@ fun YouTubeVideoHomeScreen() {
                     }
                     val views = parts.firstOrNull { it.contains("view", true) || it.matches(Regex(".*\\d.*")) }.orEmpty()
                     val channel = parts.firstOrNull { it != views && !it.contains("ago", true) }.orEmpty()
-                    val thumb = bestImage(lockup["contentImage"])
+                    val thumb = bestImage(lockup["contentImage"]) ?: bestImage(lockup)
                     if (!id.isNullOrBlank() && title.isNotBlank() && !thumb.isNullOrBlank() && output.none { it.id == id }) {
+                        output += VideoHomeItem(id, title, channel, thumb, views)
+                    }
+                }
+                // Generic fallback for YouTube's evolving WEB response renderers.
+                // Any 11-character video id paired with a title and thumbnail is a playable feed item.
+                if (renderer == null && lockup == null) {
+                    val id = findVideoId(node)
+                    val title = findTextField(node, "title", "headline", "videoTitle").orEmpty()
+                    val thumb = bestImage(node)
+                    if (!id.isNullOrBlank() && title.isNotBlank() && !thumb.isNullOrBlank() &&
+                        output.none { it.id == id }
+                    ) {
+                        val channel = findTextField(node, "ownerText", "shortBylineText", "channelName").orEmpty()
+                        val views = findTextField(node, "viewCountText", "videoCountText").orEmpty()
                         output += VideoHomeItem(id, title, channel, thumb, views)
                     }
                 }
