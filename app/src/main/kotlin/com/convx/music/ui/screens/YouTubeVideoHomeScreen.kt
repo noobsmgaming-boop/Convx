@@ -37,7 +37,8 @@ fun YouTubeVideoHomeScreen() {
     val player = LocalPlayerConnection.current
     var videos by remember { mutableStateOf<List<VideoHomeItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }\n    var refreshKey by remember { mutableIntStateOf(0) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var refreshKey by remember { mutableIntStateOf(0) }
 
     fun text(node: JsonElement?): String? {
         val obj = node as? JsonObject ?: return (node as? JsonPrimitive)?.contentOrNull
