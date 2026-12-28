@@ -9,8 +9,6 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -184,7 +182,6 @@ import com.convx.music.ui.theme.AppleTokens
 import com.convx.music.ui.theme.ConvxTheme
 import com.convx.music.ui.theme.ForcedDarkScope
 import com.convx.music.ui.theme.DefaultThemeColor
-import com.convx.music.ui.utils.LocalSharedTransitionScope
 import com.convx.music.ui.utils.ShowMediaInfo
 import com.convx.music.ui.utils.appBarScrollBehavior
 import com.convx.music.ui.utils.rememberIosOverscrollFactory
@@ -215,7 +212,6 @@ private const val USE_SHARED_GLASS_POOL = true
 @OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalLayoutApi::class,
-    ExperimentalSharedTransitionApi::class,
 )
 @Composable
 internal fun AppRootContent(
@@ -871,13 +867,11 @@ internal fun AppRootContent(
                         .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
                         .iosSheetPresentation(scaffoldPresentation, statusBarTop)
                 ) {
-                    // The top bar overlays content, and screens already apply their own
-                    // top inset. Scaffold padding here would add that clearance twice.
-                    // Keep the rail's playlist covers and NavHost destinations in one
-                    // shared-transition tree so sidebar entry points can morph too.
-                    SharedTransitionLayout(Modifier.fillMaxSize()) {
+                    // The YouTube route previously crashed during Compose Lookahead measurement
+                    // because this app-wide SharedTransitionLayout wrapped every destination.
+                    // Keep artwork source tracking, but temporarily disable shared-element morphs
+                    // until the upstream Compose Lookahead issue is resolved.
                     CompositionLocalProvider(
-                        LocalSharedTransitionScope provides this@SharedTransitionLayout,
                         com.convx.music.ui.utils.LocalNavigationArtwork provides navigationArtwork,
                     ) {
                     Box(Modifier.fillMaxSize()) {
@@ -1005,7 +999,7 @@ internal fun AppRootContent(
                                     CompositionLocalProvider(
                                         com.convx.music.ui.utils.LocalNavAnimatedVisibilityScope provides this,
                                     ) {
-                                    val morph = NavMorph(this@SharedTransitionLayout, this)
+                                    val morph: NavMorph? = null
                                     Box(Modifier.fillMaxSize()) {
                                         if (asPill) {
                                             AppTabViewTopPill(
@@ -1116,7 +1110,6 @@ internal fun AppRootContent(
                                 }
                             }
                         }
-                    }
                     }
                     }
                 }
