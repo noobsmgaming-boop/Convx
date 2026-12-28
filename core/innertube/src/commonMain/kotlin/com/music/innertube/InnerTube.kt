@@ -305,6 +305,7 @@ class InnerTube {
                 BrowseBody(
                     context = client.toContext(locale, visitorData, null),
                     browseId = browseId,
+                    params = null,
                     continuation = continuation,
                 )
             )
