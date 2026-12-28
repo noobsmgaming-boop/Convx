@@ -121,7 +121,9 @@ fun NavGraphBuilder.navigationBuilder(
     accountName: String = "",
     onAccountClick: () -> Unit = { navController.navigate(Screens.Settings.route) },
 ) {
-    sharedComposable("youtube_video_home") {
+    // Keep the experimental YouTube feed outside the shared-artwork transition wrapper.
+    // Its entry was triggering a Compose Lookahead/SharedTransition layout crash on Android 14.
+    composable("youtube_video_home") {
         YouTubeVideoHomeScreen()
     }
 
