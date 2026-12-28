@@ -43,9 +43,31 @@ fun YouTubeVideoHomeScreen() {
     fun text(node: JsonElement?): String? {
         val obj = node as? JsonObject ?: return (node as? JsonPrimitive)?.contentOrNull
         obj["simpleText"]?.jsonPrimitive?.contentOrNull?.let { return it }
+        obj["content"]?.jsonPrimitive?.contentOrNull?.let { return it }
         return (obj["runs"] as? JsonArray)?.joinToString("") {
-            (it as? JsonObject)?.get("text")?.jsonPrimitive?.contentOrNull.orEmpty()
+            val run = it as? JsonObject
+            text(run?.get("text") ?: run?.get("content")).orEmpty()
         }?.takeIf { it.isNotBlank() }
+    }
+
+    fun bestImage(node: JsonElement?): String? {
+        if (node == null) return null
+        val urls = mutableListOf<Pair<Int, String>>()
+        fun collect(value: JsonElement) {
+            when (value) {
+                is JsonObject -> {
+                    val url = value["url"]?.jsonPrimitive?.contentOrNull
+                    if (!url.isNullOrBlank() && (url.startsWith("https://") || url.startsWith("http://"))) {
+                        urls += ((value["width"]?.jsonPrimitive?.intOrNull ?: 0) to url)
+                    }
+                    value.values.forEach(::collect)
+                }
+                is JsonArray -> value.forEach(::collect)
+                else -> Unit
+            }
+        }
+        collect(node)
+        return urls.maxByOrNull { it.first }?.second
     }
 
     fun walk(node: JsonElement, output: MutableList<VideoHomeItem>) {
@@ -54,13 +76,32 @@ fun YouTubeVideoHomeScreen() {
                 val renderer = node["videoRenderer"] as? JsonObject
                     ?: node["gridVideoRenderer"] as? JsonObject
                     ?: node["reelItemRenderer"] as? JsonObject
+                val lockup = node["lockupViewModel"] as? JsonObject
                 if (renderer != null) {
                     val id = renderer["videoId"]?.jsonPrimitive?.contentOrNull
                     val title = text(renderer["title"]).orEmpty()
                     val channel = text(renderer["ownerText"] ?: renderer["shortBylineText"]).orEmpty()
                     val views = text(renderer["viewCountText"]).orEmpty()
-                    val thumbs = renderer["thumbnail"]?.jsonObject?.get("thumbnails") as? JsonArray
-                    val thumb = thumbs?.lastOrNull()?.jsonObject?.get("url")?.jsonPrimitive?.contentOrNull
+                    val thumb = bestImage(renderer["thumbnail"])
+                    if (!id.isNullOrBlank() && title.isNotBlank() && !thumb.isNullOrBlank() && output.none { it.id == id }) {
+                        output += VideoHomeItem(id, title, channel, thumb, views)
+                    }
+                } else if (lockup != null) {
+                    // YouTube's 2026 WEB feed increasingly uses lockupViewModel instead
+                    // of videoRenderer. Read its contentId/title/image structure as well.
+                    val id = lockup["contentId"]?.jsonPrimitive?.contentOrNull
+                    val metadata = lockup["metadata"]?.jsonObject?.get("lockupMetadataViewModel")
+                    val title = text(metadata?.jsonObject?.get("title")).orEmpty()
+                    val rows = metadata?.jsonObject?.get("metadata")?.jsonObject
+                        ?.get("contentMetadataViewModel")?.jsonObject?.get("metadataRows") as? JsonArray
+                    val parts = rows.orEmpty().flatMap { row ->
+                        row.jsonObject["metadataParts"]?.jsonArray.orEmpty().mapNotNull { part ->
+                            text(part.jsonObject["text"])
+                        }
+                    }
+                    val views = parts.firstOrNull { it.contains("view", true) || it.matches(Regex(".*\\d.*")) }.orEmpty()
+                    val channel = parts.firstOrNull { it != views && !it.contains("ago", true) }.orEmpty()
+                    val thumb = bestImage(lockup["contentImage"])
                     if (!id.isNullOrBlank() && title.isNotBlank() && !thumb.isNullOrBlank() && output.none { it.id == id }) {
                         output += VideoHomeItem(id, title, channel, thumb, views)
                     }
@@ -72,7 +113,7 @@ fun YouTubeVideoHomeScreen() {
         }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(refreshKey) {
         loading = true
         error = null
         try {
@@ -110,10 +151,10 @@ fun YouTubeVideoHomeScreen() {
                 Text(error ?: "कोई वीडियो नहीं मिला")
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = {
-                    // Re-entering this tab recreates the feed request.
                     videos = emptyList()
                     loading = true
                     error = null
+                    refreshKey++
                 }) { Text("Retry") }
             }
             else -> LazyColumn(
@@ -158,20 +199,4 @@ fun YouTubeVideoHomeScreen() {
         }
     }
 
-    // Retry without navigating away.
-    LaunchedEffect(loading, videos.size) {
-        if (loading && videos.isEmpty()) {
-            try {
-                val raw = withContext(Dispatchers.IO) { YouTube.browseYouTubeVideosRaw() }
-                val found = mutableListOf<VideoHomeItem>()
-                walk(Json.parseToJsonElement(raw), found)
-                videos = found
-                if (found.isEmpty()) error = "YouTube feed खाली है।"
-            } catch (e: Exception) {
-                error = e.message ?: "YouTube feed लोड नहीं हो सकी"
-            } finally {
-                loading = false
-            }
-        }
-    }
 }
