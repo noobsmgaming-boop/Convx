@@ -106,7 +106,7 @@ sealed class Screens(
          * Local-only mode promotes [Songs] and omits online destinations.
          */
         fun mainScreens(localOnly: Boolean): List<Screens> =
-            if (localOnly) listOf(Home, Songs, Search, Library) else MainScreens
+            if (localOnly) listOf(Home, YouTube, Songs, Search, Library) else MainScreens
 
         /** Every route that counts as a tab root, in either mode. */
         val MainRoutes: Set<String> by lazy { (MainScreens + Songs).map { it.route }.toSet() }
