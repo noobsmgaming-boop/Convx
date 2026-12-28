@@ -268,6 +268,15 @@ fun YouTubeVideoHomeScreen() {
                                 )
                             )
                         )
+                        scope.launch {
+                            repeat(30) {
+                                delay(200)
+                                if (player?.mediaMetadata?.value?.id == video.id) {
+                                    player.service.setVideoPlaybackMode(video.id, true)
+                                    return@launch
+                                }
+                            }
+                        }
                     }) {
                         AsyncImage(
                             model = video.thumbnail,
