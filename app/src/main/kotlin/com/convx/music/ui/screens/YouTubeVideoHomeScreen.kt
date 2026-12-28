@@ -169,12 +169,23 @@ fun YouTubeVideoHomeScreen() {
         loading = true
         error = null
         try {
-            val raw = withContext(Dispatchers.IO) { YouTube.browseYouTubeVideosRaw() }
-            val parsed = Json.parseToJsonElement(raw)
-            val found = mutableListOf<VideoHomeItem>()
-            walk(parsed, found)
-            videos = found
-            if (found.isEmpty()) error = "YouTube ने इस बार वीडियो सूची नहीं भेजी। नीचे Retry दबाएँ।"
+            val found = withContext(Dispatchers.IO) {
+                val homeRaw = YouTube.browseYouTubeVideosRaw()
+                val homeItems = mutableListOf<VideoHomeItem>()
+                walk(Json.parseToJsonElement(homeRaw), homeItems)
+                if (homeItems.isNotEmpty()) {
+                    homeItems
+                } else {
+                    // Guest home browse can return an unsupported or empty renderer layout.
+                    // Fall back to the standard YouTube video search endpoint.
+                    val searchRaw = YouTube.searchYouTubeVideosRaw("popular videos")
+                    val searchItems = mutableListOf<VideoHomeItem>()
+                    walk(Json.parseToJsonElement(searchRaw), searchItems)
+                    searchItems
+                }
+            }
+            videos = found.distinctBy { it.id }
+            if (videos.isEmpty()) error = "YouTube Home और video search दोनों से वीडियो नहीं मिले। Network या YouTube response की जाँच जरूरी है।"
         } catch (e: Exception) {
             error = e.message ?: "YouTube feed लोड नहीं हो सकी"
         } finally {
