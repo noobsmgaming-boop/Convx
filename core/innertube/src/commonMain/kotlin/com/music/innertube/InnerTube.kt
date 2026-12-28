@@ -280,6 +280,37 @@ class InnerTube {
         }
     }
 
+    /**
+     * Browse the standard YouTube video surface without changing the existing YouTube Music
+     * request host or headers. This is used by the video-feed integration.
+     */
+    suspend fun browseYouTubeVideos(
+        client: YouTubeClient = YouTubeClient.WEB,
+        browseId: String = "FEwhat_to_watch",
+        continuation: String? = null,
+    ) = withRetry {
+        httpClient.post(YouTubeClient.API_URL_YOUTUBE + "browse") {
+            contentType(ContentType.Application.Json)
+            headers {
+                append("X-Goog-Api-Format-Version", "1")
+                append("X-YouTube-Client-Name", client.clientId)
+                append("X-YouTube-Client-Version", client.clientVersion)
+                append("X-Origin", YouTubeClient.ORIGIN_YOUTUBE)
+                append("Referer", YouTubeClient.REFERER_YOUTUBE)
+                visitorData?.let { append("X-Goog-Visitor-Id", it) }
+            }
+            userAgent(client.userAgent)
+            parameter("prettyPrint", false)
+            setBody(
+                BrowseBody(
+                    context = client.toContext(locale, visitorData, null),
+                    browseId = browseId,
+                    continuation = continuation,
+                )
+            )
+        }
+    }
+
     suspend fun browse(
         client: YouTubeClient,
         browseId: String? = null,
