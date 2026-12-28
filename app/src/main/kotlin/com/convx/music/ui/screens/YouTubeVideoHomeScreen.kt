@@ -1,0 +1,176 @@
+package com.convx.music.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.convx.music.LocalPlayerConnection
+import com.convx.music.models.MediaMetadata
+import com.convx.music.playback.queues.YouTubeQueue
+import com.music.innertube.YouTube
+import com.music.innertube.models.WatchEndpoint
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.*
+
+private data class VideoHomeItem(
+    val id: String,
+    val title: String,
+    val channel: String,
+    val thumbnail: String,
+    val views: String,
+)
+
+@Composable
+fun YouTubeVideoHomeScreen() {
+    val player = LocalPlayerConnection.current
+    var videos by remember { mutableStateOf<List<VideoHomeItem>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun text(node: JsonElement?): String? {
+        val obj = node as? JsonObject ?: return (node as? JsonPrimitive)?.contentOrNull
+        obj["simpleText"]?.jsonPrimitive?.contentOrNull?.let { return it }
+        return (obj["runs"] as? JsonArray)?.joinToString("") {
+            (it as? JsonObject)?.get("text")?.jsonPrimitive?.contentOrNull.orEmpty()
+        }?.takeIf { it.isNotBlank() }
+    }
+
+    fun walk(node: JsonElement, output: MutableList<VideoHomeItem>) {
+        when (node) {
+            is JsonObject -> {
+                val renderer = node["videoRenderer"] as? JsonObject
+                    ?: node["gridVideoRenderer"] as? JsonObject
+                    ?: node["reelItemRenderer"] as? JsonObject
+                if (renderer != null) {
+                    val id = renderer["videoId"]?.jsonPrimitive?.contentOrNull
+                    val title = text(renderer["title"]).orEmpty()
+                    val channel = text(renderer["ownerText"] ?: renderer["shortBylineText"]).orEmpty()
+                    val views = text(renderer["viewCountText"]).orEmpty()
+                    val thumbs = renderer["thumbnail"]?.jsonObject?.get("thumbnails") as? JsonArray
+                    val thumb = thumbs?.lastOrNull()?.jsonObject?.get("url")?.jsonPrimitive?.contentOrNull
+                    if (!id.isNullOrBlank() && title.isNotBlank() && !thumb.isNullOrBlank() && output.none { it.id == id }) {
+                        output += VideoHomeItem(id, title, channel, thumb, views)
+                    }
+                }
+                node.values.forEach { walk(it, output) }
+            }
+            is JsonArray -> node.forEach { walk(it, output) }
+            else -> Unit
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        loading = true
+        error = null
+        try {
+            val raw = withContext(Dispatchers.IO) { YouTube.browseYouTubeVideosRaw() }
+            val parsed = Json.parseToJsonElement(raw)
+            val found = mutableListOf<VideoHomeItem>()
+            walk(parsed, found)
+            videos = found
+            if (found.isEmpty()) error = "YouTube ने इस बार वीडियो सूची नहीं भेजी। नीचे Retry दबाएँ।"
+        } catch (e: Exception) {
+            error = e.message ?: "YouTube feed लोड नहीं हो सकी"
+        } finally {
+            loading = false
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("YouTube", style = MaterialTheme.typography.headlineMedium)
+            Spacer(Modifier.weight(1f))
+            Text("VIDEOS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        }
+        when {
+            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            videos.isEmpty() -> Column(
+                Modifier.fillMaxSize().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(error ?: "कोई वीडियो नहीं मिला")
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = {
+                    // Re-entering this tab recreates the feed request.
+                    videos = emptyList()
+                    loading = true
+                    error = null
+                }) { Text("Retry") }
+            }
+            else -> LazyColumn(
+                contentPadding = PaddingValues(bottom = 120.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                items(videos, key = { it.id }) { video ->
+                    Column(Modifier.fillMaxWidth().clickable {
+                        player?.playQueue(
+                            YouTubeQueue(
+                                WatchEndpoint(videoId = video.id),
+                                MediaMetadata(
+                                    id = video.id,
+                                    title = video.title,
+                                    artists = listOf(MediaMetadata.Artist(null, video.channel.ifBlank { "YouTube" })),
+                                    duration = -1,
+                                    thumbnailUrl = video.thumbnail,
+                                    musicVideoType = "MUSIC_VIDEO_TYPE_OMV"
+                                )
+                            )
+                        )
+                    }) {
+                        AsyncImage(
+                            model = video.thumbnail,
+                            contentDescription = video.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                        )
+                        Text(video.title, style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 9.dp))
+                        Text(
+                            listOf(video.channel, video.views).filter { it.isNotBlank() }.joinToString(" • "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // Retry without navigating away.
+    LaunchedEffect(loading, videos.size) {
+        if (loading && videos.isEmpty()) {
+            try {
+                val raw = withContext(Dispatchers.IO) { YouTube.browseYouTubeVideosRaw() }
+                val found = mutableListOf<VideoHomeItem>()
+                walk(Json.parseToJsonElement(raw), found)
+                videos = found
+                if (found.isEmpty()) error = "YouTube feed खाली है।"
+            } catch (e: Exception) {
+                error = e.message ?: "YouTube feed लोड नहीं हो सकी"
+            } finally {
+                loading = false
+            }
+        }
+    }
+}
