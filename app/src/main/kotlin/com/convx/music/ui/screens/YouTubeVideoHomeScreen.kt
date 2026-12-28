@@ -7,6 +7,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +44,10 @@ fun YouTubeVideoHomeScreen() {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
+    var selectedTab by remember { mutableStateOf("Home") }
+    var searchText by remember { mutableStateOf("") }
+    var submittedQuery by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
 
     fun text(node: JsonElement?): String? {
         val obj = node as? JsonObject ?: return (node as? JsonPrimitive)?.contentOrNull
@@ -165,29 +174,28 @@ fun YouTubeVideoHomeScreen() {
         }
     }
 
-    LaunchedEffect(refreshKey) {
+    LaunchedEffect(refreshKey, selectedTab, submittedQuery) {
         loading = true
         error = null
         try {
             val found = withContext(Dispatchers.IO) {
-                val homeRaw = YouTube.browseYouTubeVideosRaw()
-                val homeItems = mutableListOf<VideoHomeItem>()
-                walk(Json.parseToJsonElement(homeRaw), homeItems)
-                if (homeItems.isNotEmpty()) {
-                    homeItems
-                } else {
-                    // Guest home browse can return an unsupported or empty renderer layout.
-                    // Fall back to the standard YouTube video search endpoint.
-                    val searchRaw = YouTube.searchYouTubeVideosRaw("popular videos")
-                    val searchItems = mutableListOf<VideoHomeItem>()
-                    walk(Json.parseToJsonElement(searchRaw), searchItems)
-                    searchItems
+                val raw = when {
+                    submittedQuery.isNotBlank() -> YouTube.searchYouTubeVideosRaw(submittedQuery)
+                    selectedTab == "Shorts" -> YouTube.browseYouTubeVideosRaw("FEshorts")
+                    selectedTab == "Subscriptions" -> YouTube.browseYouTubeVideosRaw("FEsubscriptions")
+                    else -> YouTube.browseYouTubeVideosRaw("FEwhat_to_watch")
                 }
+                val items = mutableListOf<VideoHomeItem>()
+                walk(Json.parseToJsonElement(raw), items)
+                if (items.isEmpty() && selectedTab == "Home" && submittedQuery.isBlank()) {
+                    walk(Json.parseToJsonElement(YouTube.searchYouTubeVideosRaw("popular videos")), items)
+                }
+                items
             }
             videos = found.distinctBy { it.id }
-            if (videos.isEmpty()) error = "YouTube Home और video search दोनों से वीडियो नहीं मिले। Network या YouTube response की जाँच जरूरी है।"
+            if (videos.isEmpty()) error = "इस YouTube section में वीडियो नहीं मिले। Retry करें।"
         } catch (e: Exception) {
-            error = e.message ?: "YouTube feed लोड नहीं हो सकी"
+            error = e.message ?: "YouTube लोड नहीं हो सका"
         } finally {
             loading = false
         }
@@ -201,6 +209,27 @@ fun YouTubeVideoHomeScreen() {
             Text("YouTube", style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.weight(1f))
             Text("VIDEOS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        }
+        OutlinedTextField(
+            value = searchText,
+            onValueChange = { searchText = it },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            singleLine = true,
+            placeholder = { Text("YouTube पर वीडियो खोजें") },
+            trailingIcon = {
+                TextButton(onClick = { submittedQuery = searchText.trim(); selectedTab = "Search"; refreshKey++ }) { Text("Search") }
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { submittedQuery = searchText.trim(); selectedTab = "Search"; refreshKey++ })
+        )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Home", "Shorts", "Subscriptions").forEach { tab ->
+                FilterChip(
+                    selected = selectedTab == tab && submittedQuery.isBlank(),
+                    onClick = { selectedTab = tab; submittedQuery = ""; searchText = "" },
+                    label = { Text(tab) }
+                )
+            }
         }
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
