@@ -52,6 +52,12 @@ jobs:
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
 
+      - name: Inspect resolved Compose runtime versions
+        run: |
+          ./gradlew :app:dependencyInsight --dependency androidx.compose.foundation:foundation --configuration universalGmsDebugRuntimeClasspath --no-configuration-cache --console=plain
+          ./gradlew :app:dependencyInsight --dependency androidx.compose.material3:material3 --configuration universalGmsDebugRuntimeClasspath --no-configuration-cache --console=plain
+          ./gradlew :app:dependencyInsight --dependency androidx.compose.ui:ui --configuration universalGmsDebugRuntimeClasspath --no-configuration-cache --console=plain
+
       - name: Build Debug APK
         env:
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
