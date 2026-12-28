@@ -56,32 +56,43 @@ fun AppNavHost(
         // screen moves a third of that distance and dims. Both use the
         // same curve to keep the parallax in sync.
         enterTransition = {
-            slideInHorizontally(if (isMorphRoute(targetState.destination.route)) Motion.artwork() else Motion.push()) { it }
-        },
-        exitTransition = {
-            // A destination that grows out of one of this
-            // screen's tiles must not slide it away underneath:
-            // the tile is the thing the next screen is coming
-            // out of, so this one holds still and dims.
-            if (isMorphRoute(targetState.destination.route)) {
-                fadeOut(Motion.artwork(), targetAlpha = 0.7f)
+            if (targetState.destination.route == "youtube_video_home" ||
+                initialState.destination.route == "youtube_video_home"
+            ) {
+                EnterTransition.None
             } else {
-                slideOutHorizontally(Motion.push()) {
-                    Motion.parallaxOffset(it)
-                } + fadeOut(Motion.push(), targetAlpha = Motion.PushDimAlpha)
+                slideInHorizontally(if (isMorphRoute(targetState.destination.route)) Motion.artwork() else Motion.push()) { it }
             }
         },
-        // The screen underneath eases back from its parallax offset while the leaving one slides off,
-        // so back mirrors the push. The incoming screen stays opaque to avoid a transparent overlap.
+        exitTransition = {
+            if (targetState.destination.route == "youtube_video_home" ||
+                initialState.destination.route == "youtube_video_home"
+            ) {
+                androidx.compose.animation.ExitTransition.None
+            } else if (isMorphRoute(targetState.destination.route)) {
+                fadeOut(Motion.artwork(), targetAlpha = 0.7f)
+            } else {
+                slideOutHorizontally(Motion.push()) { Motion.parallaxOffset(it) } +
+                    fadeOut(Motion.push(), targetAlpha = Motion.PushDimAlpha)
+            }
+        },
         popEnterTransition = {
-            if (isMorphRoute(initialState.destination.route)) {
+            if (initialState.destination.route == "youtube_video_home" ||
+                targetState.destination.route == "youtube_video_home"
+            ) {
+                EnterTransition.None
+            } else if (isMorphRoute(initialState.destination.route)) {
                 EnterTransition.None
             } else {
                 slideInHorizontally(Motion.push()) { Motion.parallaxOffset(-it) }
             }
         },
         popExitTransition = {
-            if (isMorphRoute(initialState.destination.route)) {
+            if (initialState.destination.route == "youtube_video_home" ||
+                targetState.destination.route == "youtube_video_home"
+            ) {
+                androidx.compose.animation.ExitTransition.None
+            } else if (isMorphRoute(initialState.destination.route)) {
                 fadeOut(Motion.artwork())
             } else {
                 slideOutHorizontally(Motion.push()) { it } + fadeOut(Motion.push())
