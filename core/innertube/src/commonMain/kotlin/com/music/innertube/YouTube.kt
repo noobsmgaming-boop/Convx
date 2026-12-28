@@ -142,7 +142,7 @@ open class YouTubeRepository(
         PlaylistMapper.playlistContinuation(innerTube, continuation)
 
     /** Raw standard YouTube video-home response; kept separate from the Music browse API. */
-    suspend fun browseYouTubeVideosRaw(): String = innerTube.browseYouTubeVideos().bodyAsText()
+    suspend fun browseYouTubeVideosRaw(browseId: String = "FEwhat_to_watch"): String = innerTube.browseYouTubeVideos(browseId = browseId).bodyAsText()
 
     /** Search standard YouTube videos when the home feed is unavailable. */
     suspend fun searchYouTubeVideosRaw(query: String = "popular videos"): String =
