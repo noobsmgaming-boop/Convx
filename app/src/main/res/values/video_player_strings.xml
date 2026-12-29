@@ -8,7 +8,7 @@
     <string name="video_play">Play</string>
     <string name="video_pause">Pause</string>
     <string name="video_mode_song">Song</string>
-    <string name="video_mode_video">Video</string>
+    <string name="video_mode_video">YouTube</string>
     <string name="video_seek_back">Back 10 seconds</string>
     <string name="video_seek_forward">Forward 10 seconds</string>
     <string name="video_seek">Playback position</string>
