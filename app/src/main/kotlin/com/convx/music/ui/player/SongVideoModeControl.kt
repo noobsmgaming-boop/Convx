@@ -25,14 +25,14 @@ import com.convx.music.ui.utils.VibrantChromeInk
 import com.convx.music.ui.utils.vibrantChrome
 
 /**
- * Song / Video switch that sits at the top of the player when a video exists for the track.
+ * Song / YouTube switch at the top of the player.
  * The selected side carries the same vibrant chrome as the scrub rail.
  */
 @Composable
 internal fun SongVideoModeControl(watchingVideo: Boolean, color: Color, onSelect: (Boolean) -> Unit) {
     Row(
         Modifier
-            .width(148.dp)
+            .width(176.dp)
             .height(36.dp)
             .clip(CircleShape)
             .background(color.copy(alpha = 0.12f))

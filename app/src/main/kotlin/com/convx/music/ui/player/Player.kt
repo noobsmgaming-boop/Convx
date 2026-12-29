@@ -3291,7 +3291,7 @@ fun BottomSheetPlayer(
                     ) {
                         Spacer(Modifier.weight(1f))
 
-                        if (classicVideo.canWatch && videoSwitchEnabled && !showInlineLyrics) {
+                        if (mediaMetadata != null && videoSwitchEnabled && !showInlineLyrics) {
                             Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
                                 SongVideoModeControl(classicVideo.watch, textButtonColor) { selected ->
                                     if (selected && classicVideo.unavailable) classicVideo.requestStream()
@@ -3343,7 +3343,7 @@ fun BottomSheetPlayer(
                         }
                     }
 
-                    if (classicVideo.canWatch && videoSwitchEnabled && !showInlineLyrics) {
+                    if (mediaMetadata != null && videoSwitchEnabled && !showInlineLyrics) {
                         Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
                             SongVideoModeControl(classicVideo.watch, textButtonColor) { selected ->
                                 if (selected && classicVideo.unavailable) classicVideo.requestStream()
